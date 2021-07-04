@@ -32,7 +32,6 @@ This can be done by installing the gui extra of py-c3d:
 
     pip install "c3d[gui]"
 
-.. _package documentation: http://c3d.readthedocs.org
 .. _scripts: ./scripts
 
 Library
@@ -53,7 +52,7 @@ To use the C3D library, just import the package and create a ``Reader`` or
 You can also get and set metadata fields using the library; see the `package
 documentation`_ for more details.
 
-.. _package documentation: http://c3d.readthedocs.org
+.. _package documentation: https://mattiasfredriksson.github.io/py-c3d/c3d/
 
 Developer Install
 ~~~~~~~~~~~~~~~~~
