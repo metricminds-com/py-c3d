@@ -40,7 +40,7 @@ def print_param_array(name, p, offset_in_elements):
     elif p.bytes_per_element == 4:
         arr = p.float_array
     elif p.bytes_per_element == -1:
-        return print_param_value(name, p.bytes[start:end])
+        return print_param_value(name, p.bytes_value[start:end])
     else:
         arr = p.int8_array
     print('{0} = {1}'.format(name, arr.flatten()[start:end]))
