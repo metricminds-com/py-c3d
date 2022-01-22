@@ -97,7 +97,7 @@ class Viewer(pyglet.window.Window):
             width=800, height=450, resizable=True, vsync=False, config=config)
 
         self.c3d_reader = c3d_reader
-        self._frames = c3d_reader.read_frames(copy=False)
+        self._frames = iter(())
         self._frame_rate = c3d_reader.header.frame_rate
 
         self._maxlen = 16
