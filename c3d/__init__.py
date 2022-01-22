@@ -27,3 +27,6 @@ from . import parameter
 from . import utils
 from .reader import Reader
 from .writer import Writer
+
+__version__ = "0.4.0"
+__all__ = ["Reader", "Writer"]
