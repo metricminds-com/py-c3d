@@ -5,26 +5,23 @@
 from __future__ import print_function
 from itertools import product
 
+import c3d
 import argparse
 import sys
-try:
-    import c3d
-except ModuleNotFoundError:
-    import os
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..\\'))
-    import c3d
 
 parser = argparse.ArgumentParser(description='Display C3D group and parameter information.')
 parser.add_argument('input', default='-', metavar='FILE', nargs='+',
-                    help='process C3D data from this input FILE')
+                help='process C3D data from this input FILE')
 
 
 def print_metadata(reader):
     print('Header information:\n{}'.format(reader.header))
-    for key, g in sorted(reader.items()):
-        print('')
-        for key, p in sorted(g.items()):
-            print_param(g, p)
+    groups = ((k, v) for k, v in reader.groups.items() if isinstance(k, str))
+    for key, g in sorted(groups):
+        if not isinstance(key, int):
+            print('')
+            for key, p in sorted(g.params.items()):
+                print_param(g, p)
 
 
 def print_param_value(name, value):
@@ -52,7 +49,7 @@ def print_param(g, p):
 
     if len(p.dimensions) == 0:
         val = None
-        width = p.total_bytes
+        width = len(p.bytes)
         if width == 2:
             val = p.int16_value
         elif width == 4:
@@ -72,7 +69,8 @@ def print_param(g, p):
             offset += p.dimensions[0]
 
 
-def main(args):
+def main():
+    args = parser.parse_args()
     for filename in args.input:
         try:
             if filename == '-':
@@ -87,4 +85,4 @@ def main(args):
 
 
 if __name__ == '__main__':
-    main(parser.parse_args())
+    main()
