@@ -131,5 +131,6 @@ class WriterTest(Base):
 
         w.write(h)
 
+
 if __name__ == '__main__':
     unittest.main()

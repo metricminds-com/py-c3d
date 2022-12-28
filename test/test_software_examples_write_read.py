@@ -22,7 +22,7 @@ def verify_read_write(zip, file_path, proc_type='INTEL', real=True, cpy_mode='co
     if proc_type != 'INTEL':
         # Deep copy for data in non-Intel files is not supported
         cpy_mode = 'shallow_copy'
-    
+
     writer = A.to_writer(cpy_mode)
 
     tmp_path = os.path.join(TEMP, 'write_test.c3d')
@@ -56,13 +56,14 @@ def create_dummy_writer(labels=None, frames=1):
     if frames > 0:
         for _ in range(frames):
             writer.add_frames((np.random.randn(len(labels), 5), ()))
-    
+
     writer.set_point_labels(labels)
     writer.set_analog_labels(None)
     return writer
 
+
 class GeneratedExamples(Base):
-    
+
     def test_error_writing_no_frames(self):
         """ Verify no frames generates a runtime error (illegal to write empty file).
         """
@@ -78,7 +79,7 @@ class GeneratedExamples(Base):
             assert False, "Expected RuntimeError writing empty file."
         except RuntimeError as e:
             pass  # RuntimeError writing empty file
-        
+
     def test_writing_single_point_frame(self):
         """ Verify writing a file with a single frame.
         """
@@ -94,12 +95,12 @@ class GeneratedExamples(Base):
 
         with open(tmp_path, 'rb') as handle:
             B = c3d.Reader(handle)
-            
+
             verify.equal_headers("test_writing_single_point_frame", writer, B, "Original", "WriteRead", True, True)
 
             for a, b in zip(labels, B.get('POINT.LABELS').string_array):
                 assert a == b, "Label missmatch"
-                
+
     def test_writing_analog_frames(self):
         """ Verify writing a file with a single frame.
         """
@@ -111,7 +112,7 @@ class GeneratedExamples(Base):
 
         for i in range(5):
             writer.add_frames(((), np.random.randn(len(labels), writer.analog_per_frame),))
-        
+
         writer.set_point_labels(None)
         writer.set_analog_labels(labels)
 
@@ -121,12 +122,12 @@ class GeneratedExamples(Base):
 
         with open(tmp_path, 'rb') as handle:
             B = c3d.Reader(handle)
-            
+
             verify.equal_headers("test_writing_single_point_frame", writer, B, "Original", "WriteRead", True, True)
 
             for a, b in zip(labels, B.get('ANALOG.LABELS').string_array):
                 assert a == b, "Label missmatch"
-        
+
     def test_write_invalid_analog_frame_count(self):
         """ Verify error is thrown when passing a single analog frame with invalid frame rate.
         """
@@ -164,7 +165,7 @@ class GeneratedExamples(Base):
     def test_write_long_param(self):
         writer = create_dummy_writer()
         grp = writer.add_group(66, "UnittestGroup", "Generated for unittest purposes")
-        
+
         num_param = 10
         data = []
         for index in range(255 * num_param):
@@ -172,7 +173,7 @@ class GeneratedExamples(Base):
             assert len(value) == 12, "Unittest is invalid, expected string with length 12"
             data.append(value)
 
-        grp.add_str("LongString", "String spanning %i parameters." % num_param, data)
+        grp.add_str("LongString", "String spanning {} parameters.".format(num_param, data))
 
         tmp_path = os.path.join(TEMP, 'long_parameter.c3d')
         with open(tmp_path, 'wb') as h:
@@ -180,7 +181,7 @@ class GeneratedExamples(Base):
 
         with open(tmp_path, 'rb') as handle:
             B = c3d.Reader(handle)
-            
+
             verify.equal_headers("test_write_long_param", writer, B, "Original", "WriteRead", True, True)
 
             for index in range(0, num_param):
@@ -237,7 +238,7 @@ class Sample00(Base):
                 verify_read_write(self.ZIP, '{}/{}'.format(folder, file), cpy_mode='shallow_copy')
         print('... OK')
         print('DONE')
-        
+
     def test_read_write_convert_examples(self):
         ''' Compare data written by a 'convert' `Reader` to data in the original file
         '''
@@ -255,7 +256,7 @@ class Sample00(Base):
                 verify_read_write(self.ZIP, '{}/{}'.format(folder, file), cpy_mode='convert')
         print('... OK')
         print('DONE')
-        
+
     def test_read_write_header_examples(self):
         ''' Compare data written by a 'copy_header' only `Writer` to data in the original file
         '''
@@ -272,7 +273,8 @@ class Sample00(Base):
             for file in files:
                 A = c3d.Reader(Zipload._get(self.ZIP, '{}/{}'.format(folder, file)))
                 writer = A.to_writer('copy_header')
-                verify.equal_headers('test_read_write_header_examples', A, writer, 'Original', 'Writer Copy', True, True)
+                verify.equal_headers(
+                    'test_read_write_header_examples', A, writer, 'Original', 'Writer Copy', True, True)
         print('... OK')
         print('DONE')
 
@@ -292,9 +294,11 @@ class Sample00(Base):
             for file in files:
                 A = c3d.Reader(Zipload._get(self.ZIP, '{}/{}'.format(folder, file)))
                 writer = A.to_writer('copy_metadata')
-                verify.equal_headers('test_read_write_copy_metadata_examples', A, writer, 'Original', 'Writer Copy', True, True)
+                verify.equal_headers(
+                    'test_read_write_copy_metadata_examples', A, writer, 'Original', 'Writer Copy', True, True)
         print('... OK')
         print('DONE')
+
 
 class Sample01(Base):
 
@@ -320,7 +324,6 @@ class Sample01(Base):
             verify_read_write(self.ZIP, file, proc, is_real)
             print('... OK')
         print('Done.')
-
 
 
 if __name__ == '__main__':

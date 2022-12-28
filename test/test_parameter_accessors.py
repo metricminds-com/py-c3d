@@ -7,6 +7,7 @@ import test.verify as verify
 from test.zipload import Zipload
 from test.base import Base
 
+
 class ParamSample():
     ''' Helper object to verify parameter entries persist or terminate properly. '''
     def __init__(self, group):
@@ -130,9 +131,7 @@ class TestParameterAccessors(Base):
                 g.rename_param(new_names[0], new_names[1])
                 raise RuntimeError('Overwriting existing numerical ID should raise a ValueError.')
             except ValueError as e:
-                pass # Correct
-
-
+                pass  # Correct
 
 
 if __name__ == '__main__':

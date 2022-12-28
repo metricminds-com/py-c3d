@@ -14,6 +14,7 @@ PROCESSOR_INTEL = 84
 PROCESSOR_DEC = 85
 PROCESSOR_MIPS = 86
 
+
 class DataTypes(object):
     ''' Container defining different data types used for reading file data.
         Data types depend on the processor format the file is stored in.
@@ -107,13 +108,16 @@ class DataTypes(object):
         # Revert to using default decoder but replace characters
         return codecs.decode(bytes, decoders[0], 'replace')
 
+
 class Decorator(object):
     '''Base class for extending (decotrating) a python object.
     '''
     def __init__(self, decoratee):
         self._decoratee = decoratee
+
     def __getattr__(self, name):
         return getattr(self._decoratee, name)
+
 
 def UNPACK_FLOAT_IEEE(uint_32):
     '''Unpacks a single 32 bit unsigned int to a IEEE float representation
@@ -182,7 +186,7 @@ def DEC_to_IEEE_BYTES(bytes):
 
     # Reshuffle
     byte_type = np.dtype('B')
-    bytes = np.frombuffer(bytes, dtype=byte_type) #  == memoryview(bytes)
+    bytes = np.frombuffer(bytes, dtype=byte_type)  # == memoryview(bytes)
     reshuffled = np.empty(len(bytes), dtype=byte_type)
     reshuffled[0::4] = bytes[2::4]
     reshuffled[1::4] = bytes[3::4]
@@ -204,18 +208,22 @@ def DEC_to_IEEE_BYTES(bytes):
                          dtype=np.float32,
                          count=int(len(bytes) / 4))
 
+
 def is_integer(value):
     '''Check if value input is integer.'''
     return isinstance(value, (int, np.int32, np.int64))
+
 
 def is_iterable(value):
     '''Check if value is iterable.'''
     return hasattr(value, '__iter__')
 
+
 def type_npy2struct(dtype):
     ''' Convert numpy dtype format to a struct package format string.
     '''
     return dtype.byteorder + dtype.char
+
 
 class Header(object):
     '''Header information from a C3D file.
@@ -471,13 +479,13 @@ class Header(object):
                                   str(18) + 's',      # Flags
                                   'H',                # __
                                   str(18 * 4) + 's'   # Labels
-                                 )
+                                  )
         # Pack bytes
         event_timings = np.zeros(18, dtype=np.float32)
         event_disp_flags = np.zeros(18, dtype=np.uint8)
         event_labels = np.empty(18, dtype=object)
         label_bytes = bytearray(18 * 4)
-        write_count = 0 # Initiate counter in-case events is an empty iterator
+        write_count = 0  # Initiate counter in-case events is an empty iterator
         for time, label in events:
             if write_count == 18:
                 # Don't raise Error, header events are rarely used.
@@ -492,7 +500,7 @@ class Header(object):
         event_disp_flags[:write_count] = 1
 
         # Update event headers in self
-        self.long_event_labels = True # Bool used instead of magic number 0x3039
+        self.long_event_labels = True  # Bool used instead of magic number 0x3039
         self.event_count = write_count
         # Update event block
         self.event_timings = event_timings[:write_count]
@@ -503,7 +511,7 @@ class Header(object):
                                        event_disp_flags.tobytes(),
                                        0,
                                        label_bytes
-                                      )
+                                       )
 
 
 class Param(object):
@@ -790,7 +798,7 @@ class Param(object):
         else:
             raise TypeError(
                 "Parsing parameter bytes to an array with {} bit floating-point precission is not supported.".format(
-                self.bytes_per_element))
+                    self.bytes_per_element))
 
     @property
     def int_array(self):
@@ -823,7 +831,7 @@ class Param(object):
         else:
             raise TypeError(
                 "Parsing parameter bytes to an array with {} bit integer values is not unsupported.".format(
-                self.bytes_per_element))
+                    self.bytes_per_element))
 
     @property
     def bytes_array(self):
@@ -1257,7 +1265,7 @@ class Manager(object):
             raise TypeError('Expected Group numerical key to be integer, was {}.'.format(type(group_id)))
         if not isinstance(name, str):
             raise TypeError('Expected Group name key to be string, was {}.'.format(type(name)))
-        group_id = int(group_id) # Asserts python int
+        group_id = int(group_id)  # Asserts python int
         if group_id in self._groups:
             raise KeyError('Group with numerical key {} already exists'.format(group_id))
         name = name.upper()
@@ -1323,7 +1331,7 @@ class Manager(object):
                 del self._groups[grp.name]
             grp._name = new_group_id
         elif is_integer(new_group_id):
-            new_group_id = int(new_group_id) # Ensure python int
+            new_group_id = int(new_group_id)  # Ensure python int
             del self._groups[group_id]
         else:
             raise KeyError('Invalid group identifier of type: {}'.format(type(new_group_id)))
@@ -1435,7 +1443,7 @@ class Manager(object):
     def analog_used(self):
         ''' Number of analog measured variables, or channels, within a analog data sample/frame.
 
-        Does not account for the number of samples for each channel per point frame, 
+        Does not account for the number of samples for each channel per point frame,
         see 'analog_per_frame' to find the total number of samples recorded per frame.
         '''
         try:
@@ -1496,7 +1504,6 @@ class Manager(object):
         if param is not None:
             return param.int32_value
         return 'SIGNED'
-
 
     @property
     def point_labels(self):
@@ -1612,8 +1619,9 @@ class Manager(object):
         analog_offsets = np.broadcast_to(analog_offsets[:, np.newaxis], (self.analog_used, self.analog_per_frame))
         return analog_scales, analog_offsets
 
+
 class Reader(Manager):
-    '''This class provides methods for reading the data in a C3D file.
+    ''' This class provides methods for reading the data in a C3D file.
 
     A C3D file contains metadata and frame-based data describing 3D motion.
 
@@ -1826,7 +1834,7 @@ class Reader(Manager):
             ##
             # Read the residual and camera byte words (Note* if 32 bit word negative sign is discarded).
             residual_byte, camera_byte = (last_word & 0x00ff), (last_word & 0x7f00) >> 8
-            #if self._dtypes.big_endian_sys -> swap words?
+            # if self._dtypes.big_endian_sys -> swap words?
 
             # Fourth value is floating-point (scaled) error estimate (residual)
             points[:, 3] = residual_byte * scale_mag
@@ -1840,13 +1848,12 @@ class Reader(Manager):
             # Update discarded - sign
             points[invalid, 3] = -1
 
-
             # Fifth value is the camera-observation byte
             if camera_sum:
                 # Convert to observation sum
                 points[:, 4] = sum((camera_byte & (1 << k)) >> k for k in range(8))
             else:
-                points[:, 4] = camera_byte #.astype(np.float32)
+                points[:, 4] = camera_byte  # .astype(np.float32)
 
             # Check if analog data exist, and parse if so
             if N_analog > 0:
@@ -1902,7 +1909,7 @@ class GroupEditable(Decorator):
     @property
     def group(self) -> Group:
         return self._decoratee
-        
+
     def add_param(self, name, desc='', bytes_per_element=1, bytes=b'', dimensions=None):
         """ Decorate the raw Group.add_param() function to split the inputs if the leading dimension is > 255.
         """
@@ -1917,11 +1924,11 @@ class GroupEditable(Decorator):
             return
 
         # Split the parameter into partial group parameters
-        num_param =  int((dimensions[-1] - 1) / 255) + 1  # ceil(dim / 255)
+        num_param = int((dimensions[-1] - 1) / 255) + 1  # ceil(dim / 255)
         elem_per_dim = np.prod(dimensions[:-1])
 
         for index in range(num_param):
-            name_param = name if index == 0 else "%s%i" % (name, index + 1)
+            name_param = name if index == 0 else "{}{}".format(name, index + 1)
             # Determine the byte array for the partial parameter
             first_byte = elem_per_dim * 255 * index
             last_byte = first_byte + elem_per_dim * 255
@@ -1978,7 +1985,7 @@ class GroupEditable(Decorator):
         '''
         if len(dimensions) == 0:
             if not is_iterable(data):
-                raise ValueError("Expected bytes or strings, was %s" % str(type(data)))
+                raise ValueError("Expected bytes or strings, was {}".format(str(type(data))))
             if isinstance(data, str):
                 # Single string entry
                 dimensions = (len(data), )
@@ -2078,9 +2085,8 @@ class Writer(Manager):
                  point_units='mm  ',
                  gen_scale=1.):
         '''Set metadata for this writer.
-
         '''
-        self._dtypes = DataTypes(PROCESSOR_INTEL) # Always write INTEL format
+        self._dtypes = DataTypes(PROCESSOR_INTEL)  # Always write INTEL format
         super(Writer, self).__init__()
         self._frames = []
 
@@ -2108,7 +2114,7 @@ class Writer(Manager):
                 'copy'          - Reader objects will be deep copied.
                 'copy_metadata' - Similar to 'copy' but only copies metadata and
                                   not point and analog frame data.
-                'copy_shallow'  - Similar to 'copy' but group parameters are not copied. 
+                'copy_shallow'  - Similar to 'copy' but group parameters are not copied.
                                   Usefull for stripping away parameter meta data.
                 'copy_header'   - Similar to 'copy_shallow' but only the
                                   header is copied (frame data is not copied).
@@ -2137,12 +2143,12 @@ class Writer(Manager):
         if not (is_consume or is_shallow_copy or is_deep_copy):
             raise ValueError(
                 "Unknown mode argument {}. Supported modes are: 'consume', 'copy', or 'shallow_copy'".format(
-                conversion))
+                    conversion))
         if not reader._dtypes.is_ieee and not is_shallow_copy:
             # Can't copy/consume non-Intel files due to the uncertainty of converting parameter data.
             raise ValueError(
                 "File was read in {} format and only 'shallow_copy' mode is supported for non Intel files!".format(
-                reader._dtypes.proc_type))
+                    reader._dtypes.proc_type))
 
         if is_consume:
             writer._header = reader._header
@@ -2184,7 +2190,8 @@ class Writer(Manager):
         if self.point_rate <= 0:
             raise ValueError(
                 "Invalid point rate {}. ".format(self.point_rate)
-                + "Ensure a valid value is set in either the header frame rate or point rate parameter before setting the analog rate.")
+                "Ensure a valid value is set in either the header frame rate "
+                "or point rate parameter before setting the analog rate.")
         per_frame_rate = value / self.point_rate
         if not float(per_frame_rate).is_integer():
             raise ValueError("Analog rate must be an integer multiple of the point rate.")
@@ -2249,7 +2256,7 @@ class Writer(Manager):
         val = super(Writer, self).get(group, default)
         if isinstance(val, Group):
             return GroupEditable(val)
-        return val # Parameter
+        return val  # Parameter
 
     def add_group(self, *args, **kwargs):
         '''Add a new parameter group. See Manager.add_group() for more information.
@@ -2282,7 +2289,7 @@ class Writer(Manager):
             raise ValueError(
                 'Expected frame input to be sequence of point and analog pairs on form (-1, 2). ' +
                 'Input was of shape {}.'.format(str(sh)))
-        
+
         analog_frame = frames[0][1]
         point_frame = frames[0][0]
         analog_shape = np.shape(analog_frame)
@@ -2292,7 +2299,7 @@ class Writer(Manager):
         if len(analog_frame) and analog_shape[1] != self.analog_per_frame:
             raise ValueError("Expected analog frame to be a 2D array with the second "
                              "dimension matching the analog_frame_rate / point_frame_rate = "
-                             "%i, was %i" % (self.analog_per_frame, analog_shape[1]))
+                             "{}, was {}".format(self.analog_per_frame, analog_shape[1]))
 
         # Verify frames added matches existing
         if len(self._frames):
@@ -2301,13 +2308,13 @@ class Writer(Manager):
                 analog_shape = np.shape(analog_frame)
                 if len(analog_shape) != 2 or analog_shape[0] != self.analog_used:
                     raise ValueError("Expected analog frame to be a 2D array on form (analog_used, analog_per_frame), "
-                                    "was on form %s" % str(analog_shape))
-                                
+                                     "was on form {}".format(str(analog_shape)))
+
             if len(point_frame):
                 # If there are a point frame included, verify shape
                 if len(point_shape) != 2 or point_shape[0] != self.point_used or point_shape[1] != 5:
                     raise ValueError("Expected point frame to be a 2D array on form "
-                                    "(%i, 5), was on form %s" % (self.point_used, str(point_shape)))
+                                     "({}, 5), was on form {}".format(self.point_used, str(point_shape)))
         else:
             # Define the count in the header
             self._header.point_count = point_shape[0]
@@ -2426,7 +2433,6 @@ class Writer(Manager):
         self.trial_group.set('ACTUAL_END_FIELD', 'Actual end frame', 2, '<I', frame, 2)
         self._header.last_frame = np.uint16(min(frame, 65535))
 
-
     def set_screen_axis(self, X='+X', Y='+Y'):
         ''' Set the X_SCREEN and Y_SCREEN parameters in the POINT group.
 
@@ -2462,9 +2468,8 @@ class Writer(Manager):
         ppf = len(points)
         apf = len(analog)
 
-
         first_frame = self.first_frame
-        if first_frame <= 0: # Bad value
+        if first_frame <= 0:  # Bad value
             first_frame = 1
         nframes = len(self._frames)
         last_frame = first_frame + nframes - 1
@@ -2582,8 +2587,7 @@ class Writer(Manager):
                 raw[~valid, 3] = -1
                 raw[valid, :3] = points[valid, :3] / point_scale
                 raw[valid, 3] = np.bitwise_or(np.rint(points[valid, 3] / scale_mag).astype(np.uint8),
-                                            (points[valid, 4].astype(np.uint16) << 8),
-                                            dtype=np.uint16)
+                                              (points[valid, 4].astype(np.uint16) << 8), dtype=np.uint16)
 
             # Transform analog data
             analog = analog * analog_scales_inv + analog_offsets
@@ -2593,5 +2597,5 @@ class Writer(Manager):
             analog = analog.astype(point_dtype)
             handle.write(raw.tobytes())
             handle.write(analog.tobytes())
-        
+
         self._pad_block(handle)
