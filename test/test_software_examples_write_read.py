@@ -173,7 +173,7 @@ class GeneratedExamples(Base):
             assert len(value) == 12, "Unittest is invalid, expected string with length 12"
             data.append(value)
 
-        grp.add_str("LongString", "String spanning {} parameters.".format(num_param, data))
+        grp.add_str("LongString", "String spanning {} parameters.".format(num_param), data)
 
         tmp_path = os.path.join(TEMP, 'long_parameter.c3d')
         with open(tmp_path, 'wb') as h:

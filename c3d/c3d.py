@@ -2189,7 +2189,7 @@ class Writer(Manager):
     def analog_rate(self, value):
         if self.point_rate <= 0:
             raise ValueError(
-                "Invalid point rate {}. ".format(self.point_rate)
+                "Invalid point rate {}. ".format(self.point_rate) +
                 "Ensure a valid value is set in either the header frame rate "
                 "or point rate parameter before setting the analog rate.")
         per_frame_rate = value / self.point_rate
