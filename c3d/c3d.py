@@ -1403,7 +1403,7 @@ class Manager(object):
 
     def parameter_blocks(self):
         '''Compute the size (in 512B blocks) of the parameter section.'''
-        bytes = 4. + sum(g.binary_size() for g in self._groups.values())
+        bytes = 4. + sum(g.binary_size() for g in self.group_values())
         return int(np.ceil(bytes / 512))
 
     @property
@@ -2189,10 +2189,16 @@ class Writer(Manager):
     @analog_rate.setter
     def analog_rate(self, value):
         if self.point_rate <= 0:
+            if value == 0: # Allow setting to 0 even if point_rate is invalid
+                self._header.analog_per_frame = 0
+                return
             raise ValueError(
                 "Invalid point rate {}. ".format(self.point_rate)
                 + "Ensure a valid value is set in either the header frame rate or point rate parameter before setting the analog rate.")
-        per_frame_rate = value / self.point_rate
+        if value == 0:
+            per_frame_rate = 0
+        else:
+            per_frame_rate = value / self.point_rate
         if not float(per_frame_rate).is_integer():
             raise ValueError("Analog rate must be an integer multiple of the point rate.")
         self._header.analog_per_frame = np.uint16(per_frame_rate)
@@ -2423,7 +2429,7 @@ class Writer(Manager):
         group.set_str('X_SCREEN', 'X_SCREEN parameter', X, 2)
         group.set_str('Y_SCREEN', 'Y_SCREEN parameter', Y, 2)
 
-    def write(self, handle):
+    def write(self, handle, write_analog=True):
         '''Write metadata and point + analog frames to a file handle.
 
         Parameters
@@ -2431,14 +2437,14 @@ class Writer(Manager):
         handle : file
             Write metadata and C3D motion frames to the given file handle. The
             writer does not close the handle.
+        write_analog : bool, optional
+            If False, analog data will not be written to the file. Defaults to False.
         '''
         if not self._frames:
             raise RuntimeError('Attempted to write empty file.')
 
         points, analog = self._frames[0]
         ppf = len(points)
-        apf = len(analog)
-
 
         first_frame = self.first_frame
         if first_frame <= 0: # Bad value
@@ -2470,19 +2476,40 @@ class Writer(Manager):
             group.add_str('DESCRIPTIONS', 'Channel descriptions.', ' ' * ppf, 1, ppf)
 
         # ANALOG group
-        group = self.analog_group
-        self._header.analog_count = np.uint16(np.prod(np.shape(analog)))
-        group.set('USED', 'Analog channel count', 2, '<H', apf)
-        group.set('RATE', 'Analog samples per second', 4, '<f', np.float32(self.analog_rate))
-        if 'GEN_SCALE' not in group:
-            self.set_analog_general_scale(1.0)
-        # Optional
-        if 'SCALE' not in group:
-            self.set_analog_scales(None)
-        if 'OFFSET' not in group:
-            self.set_analog_offsets(None)
-        if 'DESCRIPTIONS' not in group:
-            group.add_str('DESCRIPTIONS', 'Channel descriptions.', ' ' * apf, 1, apf)
+        if write_analog:
+            apf = len(analog)
+            group = self.analog_group
+            self._header.analog_count = np.uint16(np.prod(np.shape(analog)))
+            group.set('USED', 'Analog channel count', 2, '<H', apf)
+            group.set('RATE', 'Analog samples per second', 4, '<f', np.float32(self.analog_rate))
+            if 'GEN_SCALE' not in group:
+                self.set_analog_general_scale(1.0)
+            # Optional
+            if 'SCALE' not in group:
+                self.set_analog_scales(None)
+            if 'OFFSET' not in group:
+                self.set_analog_offsets(None)
+            if 'DESCRIPTIONS' not in group:
+                group.add_str('DESCRIPTIONS', 'Channel descriptions.', ' ' * apf, 1, apf)
+        else:
+            self._header.analog_count = 0
+            self._header.analog_per_frame = 0
+            self.analog_rate = 0.
+            if self.get('ANALOG', None) is not None:
+                # Completely remove the ANALOG group
+                self.remove_group('ANALOG')
+                
+                # Renumber the remaining groups to ensure their IDs are contiguous
+                # and start from 1. This prevents gaps in the group numbering.
+                current_groups_sorted = self.group_listed()
+                if current_groups_sorted:
+                    groups_to_remap = [g for _, g in current_groups_sorted]
+                    all_int_keys = [k for k in self._groups if isinstance(k, int)]
+                    for k in all_int_keys:
+                        del self._groups[k]
+                    for new_id, group in enumerate(groups_to_remap, 1):
+                        self._groups[new_id] = group
+
 
         # TRIAL group
         self.set_start_frame(first_frame)
@@ -2493,7 +2520,7 @@ class Writer(Manager):
         self.get('POINT:DATA_START').bytes_data = struct.pack('<H', 2 + blocks)
         self._header.data_block = np.uint16(2 + blocks)
         self._write_metadata(handle)
-        self._write_frames(handle)
+        self._write_frames(handle, write_analog=write_analog)
 
     def _pad_block(self, handle):
         '''Pad the file with 0s to the end of the next block boundary.'''
@@ -2532,7 +2559,7 @@ class Writer(Manager):
         while handle.tell() != 512 * (self.header.data_block - 1):
             handle.write(b'\x00' * 512)
 
-    def _write_frames(self, handle):
+    def _write_frames(self, handle, write_analog=True):
         '''Write our frame data to the given file handle.
 
         Parameters
@@ -2540,6 +2567,8 @@ class Writer(Manager):
         handle : file
             Write metadata and C3D motion frames to the given file handle. The
             writer does not close the handle.
+        write_analog : bool
+            If True, write analog data to the file.
         '''
         assert handle.tell() == 512 * (self._header.data_block - 1)
         scale_mag = abs(self.point_scale)
@@ -2552,8 +2581,9 @@ class Writer(Manager):
             point_scale = scale_mag
         raw = np.zeros((self.point_used, 4), point_dtype)
 
-        analog_scales, analog_offsets = self.get_analog_transform()
-        analog_scales_inv = 1.0 / analog_scales
+        if write_analog:
+            analog_scales, analog_offsets = self.get_analog_transform()
+            analog_scales_inv = 1.0 / analog_scales
 
         for points, analog in self._frames:
             # Transform point data
@@ -2566,13 +2596,15 @@ class Writer(Manager):
                                             (points[valid, 4].astype(np.uint16) << 8),
                                             dtype=np.uint16)
 
-            # Transform analog data
-            analog = analog * analog_scales_inv + analog_offsets
-            analog = analog.T
-
-            # Write
-            analog = analog.astype(point_dtype)
             handle.write(raw.tobytes())
-            handle.write(analog.tobytes())
+
+            # Transform analog data
+            if write_analog:
+                analog = analog * analog_scales_inv + analog_offsets
+                analog = analog.T
+
+                # Write
+                analog = analog.astype(point_dtype)
+                handle.write(analog.tobytes())
         
         self._pad_block(handle)
