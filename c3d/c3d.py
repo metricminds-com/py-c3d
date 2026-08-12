@@ -1663,9 +1663,25 @@ class Reader(Manager):
         buf = seek_param_section_header()
 
         start_byte = self._handle.tell()
+        # The declared parameter block count is not reliable: some writers
+        # (observed: OptiTrack Motive) declare fewer blocks than the section
+        # actually occupies, and the single-byte field saturates at 255 for
+        # files with larger parameter sections (e.g. 10k+ point labels).
+        # Parameters stored beyond the declared count (such as POINT:UNITS)
+        # would silently be dropped. The parameter section always ends where
+        # the data section starts, so widen to the span implied by the
+        # header's data block index; the end-of-section marker still
+        # terminates parsing early when the section is padded.
+        data_span_blocks = self._header.data_block - self._header.parameter_block
+        parameter_blocks = max(parameter_blocks, data_span_blocks)
         endbyte = start_byte + 512 * parameter_blocks - 4
         while self._handle.tell() < endbyte:
-            chars_in_name, group_id = struct.unpack('bb', self._handle.read(2))
+            head_bytes = self._handle.read(2)
+            if len(head_bytes) < 2:
+                # EOF before the section bound: tolerate the truncation, the
+                # parameters read so far remain usable.
+                break
+            chars_in_name, group_id = struct.unpack('bb', head_bytes)
             if group_id == 0 or chars_in_name == 0:
                 # we've reached the end of the parameter section.
                 break
